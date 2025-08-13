@@ -1,1 +1,425 @@
-<h1>portfolio </h1>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban Task Tracker - XP Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Gaegu', cursive;
+            background: linear-gradient(to bottom, #3A9BEE 0%, #62B3F1 50%, #249712 50%, #55C249 100%);
+            background-attachment: fixed;
+        }
+        .xp-window {
+            background-color: #ECE9D8;
+            border: 1px solid #0831D9;
+            border-radius: 5px;
+            box-shadow: 2px 2px 0px #fff inset, -2px -2px 0px #000 inset;
+        }
+        .xp-title-bar {
+            background: linear-gradient(to right, #0055E3, #3B89EE);
+            padding: 4px 8px;
+            font-weight: 700;
+            color: white;
+            text-shadow: 1px 1px #000;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+            font-family: 'Tahoma', sans-serif; /* A more classic font for titles */
+        }
+        .xp-button {
+            background-color: #ECE9D8;
+            border: 1px solid #000;
+            box-shadow: 1px 1px 0px #fff inset, -1px -1px 0px #7f7f7f inset;
+            border-radius: 3px;
+            padding: 6px 12px;
+            font-family: 'Tahoma', sans-serif;
+        }
+        .xp-button:active {
+            box-shadow: -1px -1px 0px #fff inset, 1px 1px 0px #7f7f7f inset;
+        }
+
+        .kanban-column {
+            background-color: #fffa9d;
+            border: 1px solid #e6e088;
+            box-shadow: 5px 5px 7px rgba(33,33,33,.7);
+            transform: rotate(-1.5deg);
+            transition: transform 0.15s linear, box-shadow 0.15s linear;
+            min-height: 400px;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .kanban-column:hover {
+            transform: scale(1.02) rotate(0deg);
+            box-shadow: 10px 10px 15px rgba(33,33,33,.7);
+            z-index: 10;
+        }
+        .column-header {
+            background-color: #f7f186;
+            padding: 10px 15px;
+            border-bottom: 1px solid #e6e088;
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #555;
+            text-align: center;
+        }
+        .column-tasks {
+            padding: 15px;
+            flex-grow: 1;
+        }
+        .task {
+            background-color: #fffacd;
+            border: 1px solid #e6e088;
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+            cursor: grab;
+            transition: background-color 0.2s, box-shadow 0.2s;
+            font-size: 1.2rem;
+            padding: 12px;
+            border-radius: 3px;
+        }
+        .task:active {
+            cursor: grabbing;
+        }
+        .dragging {
+            opacity: 0.6;
+            transform: rotate(3deg);
+        }
+        .drag-over {
+            background-color: #f0e68c; /* Khaki */
+            border-style: dashed;
+        }
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <canvas id="confetti-canvas"></canvas>
+    
+    <div id="custom-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4">
+        <div class="xp-window max-w-sm mx-auto">
+            <div class="xp-title-bar">System Message</div>
+            <div class="p-6 text-center">
+                <p id="modal-text" class="mb-6 text-lg" style="font-family: 'Tahoma', sans-serif;">Are you sure?</p>
+                <div id="modal-buttons" class="flex justify-center gap-4">
+                    <button id="modal-confirm-btn" class="xp-button">OK</button>
+                    <button id="modal-cancel-btn" class="xp-button">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-8 bg-white/80 backdrop-blur-sm p-4 rounded-lg shadow-lg">
+            <h1 class="text-5xl font-bold text-gray-900">My Sticky Tasks</h1>
+            <p class="text-gray-700 mt-2 text-lg">An XP-erience in organization!</p>
+        </header>
+
+        <div class="mb-8 max-w-md mx-auto xp-window">
+            <h2 class="xp-title-bar">New Task</h2>
+            <div class="p-4">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="new-task-input" placeholder="Scribble a new task..." class="flex-grow p-3 border border-gray-500 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                    <button id="add-task-btn" class="xp-button">Add It!</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="user-info" class="text-center mb-8 text-sm text-white bg-black/30 p-2 rounded-md max-w-md mx-auto">
+            <p>Loading user data...</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div id="todo" class="kanban-column">
+                <div class="column-header">To Do</div>
+                <div id="todo-tasks" class="column-tasks space-y-4 min-h-[200px]"></div>
+            </div>
+
+            <div id="inprogress" class="kanban-column">
+                <div class="column-header">Doing</div>
+                <div id="inprogress-tasks" class="column-tasks space-y-4 min-h-[200px]"></div>
+            </div>
+
+            <div id="done" class="kanban-column">
+                <div class="column-header">Done!</div>
+                <div id="done-tasks" class="column-tasks space-y-4 min-h-[200px]"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Firebase Imports
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- FIREBASE CONFIGURATION ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'kanban-confetti-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "DEMO", authDomain: "DEMO", projectId: "DEMO" };
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // --- FIREBASE INITIALIZATION ---
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let userId = null;
+        let tasksCollectionRef = null;
+        let unsubscribeFromTasks = null;
+
+        // --- AUTHENTICATION ---
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                userId = user.uid;
+                document.getElementById('user-info').innerHTML = `<p>Board ID: <span class="font-mono bg-gray-800 p-1 rounded">${userId}</span></p>`;
+                tasksCollectionRef = collection(db, `artifacts/${appId}/public/data/tasks`);
+                listenForTasks();
+            } else {
+                 document.getElementById('user-info').textContent = 'Authenticating...';
+            }
+        });
+        
+        async function authenticateUser() {
+            try {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Authentication failed:", error);
+                document.getElementById('user-info').textContent = 'Authentication failed. Please refresh.';
+            }
+        }
+
+        // --- MODAL LOGIC ---
+        const modal = document.getElementById('custom-modal');
+        const modalText = document.getElementById('modal-text');
+        const modalButtons = document.getElementById('modal-buttons');
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+        const cancelBtn = document.getElementById('modal-cancel-btn');
+        let resolvePromise = null;
+
+        function showModal(text, type = 'confirm') {
+            return new Promise((resolve) => {
+                modalText.textContent = text;
+                if (type === 'alert') {
+                    cancelBtn.style.display = 'none';
+                    confirmBtn.textContent = 'OK';
+                } else {
+                    cancelBtn.style.display = 'inline-block';
+                    confirmBtn.textContent = 'Confirm';
+                }
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                resolvePromise = resolve;
+            });
+        }
+
+        function hideModal() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        confirmBtn.addEventListener('click', () => {
+            if (resolvePromise) resolvePromise(true);
+            hideModal();
+        });
+
+        cancelBtn.addEventListener('click', () => {
+            if (resolvePromise) resolvePromise(false);
+            hideModal();
+        });
+
+
+        // --- DOM ELEMENTS ---
+        const taskInput = document.getElementById('new-task-input');
+        const addTaskBtn = document.getElementById('add-task-btn');
+        const columns = {
+            todo: document.getElementById('todo-tasks'),
+            inprogress: document.getElementById('inprogress-tasks'),
+            done: document.getElementById('done-tasks')
+        };
+        const columnElements = document.querySelectorAll('.kanban-column');
+
+        // --- TASK MANAGEMENT ---
+        const renderTasks = (tasks) => {
+            Object.values(columns).forEach(column => column.innerHTML = '');
+            tasks.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+            tasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.id = task.id;
+                taskElement.className = 'task flex items-center justify-between group';
+                taskElement.draggable = true;
+
+                const textElement = document.createElement('p');
+                textElement.textContent = task.text;
+                textElement.className = 'flex-grow p-1';
+
+                const deleteButton = document.createElement('button');
+                deleteButton.innerHTML = '&times;';
+                deleteButton.className = 'text-gray-500 hover:text-red-600 font-bold text-2xl ml-2 leading-none opacity-0 group-hover:opacity-100 transition-opacity';
+                deleteButton.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteTask(task.id);
+                };
+                
+                taskElement.appendChild(textElement);
+                taskElement.appendChild(deleteButton);
+
+                // Add the double-click event listener here
+                taskElement.addEventListener('dblclick', () => {
+                    startEditingTask(taskElement, task.text, task.id);
+                });
+
+                if (columns[task.status]) {
+                    columns[task.status].appendChild(taskElement);
+                }
+            });
+        };
+
+        const listenForTasks = () => {
+            if (unsubscribeFromTasks) unsubscribeFromTasks();
+            if (!tasksCollectionRef) return;
+            unsubscribeFromTasks = onSnapshot(tasksCollectionRef, (snapshot) => {
+                const tasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderTasks(tasks);
+            }, (error) => console.error("Error listening for task updates:", error));
+        };
+
+        const addTask = async () => {
+            const taskText = taskInput.value.trim();
+            if (taskText === '' || !tasksCollectionRef) {
+                await showModal("Please enter a task description.", 'alert');
+                return;
+            }
+            try {
+                await addDoc(tasksCollectionRef, { text: taskText, status: 'todo', createdAt: serverTimestamp() });
+                taskInput.value = '';
+            } catch (error) {
+                console.error("Error adding task: ", error);
+                await showModal("Failed to add task. Please try again.", 'alert');
+            }
+        };
+        
+        const deleteTask = async (taskId) => {
+            if (!tasksCollectionRef) return;
+            const confirmed = await showModal("Are you sure you want to delete this sticky task?");
+            if (!confirmed) return;
+
+            try {
+                const taskDocRef = doc(db, `artifacts/${appId}/public/data/tasks`, taskId);
+                await deleteDoc(taskDocRef);
+            } catch (error) {
+                console.error("Error deleting task:", error);
+                await showModal("Failed to delete task.", 'alert');
+            }
+        };
+
+        const updateTaskStatus = async (taskId, newStatus) => {
+             if (!tasksCollectionRef) return;
+            try {
+                const taskDocRef = doc(db, `artifacts/${appId}/public/data/tasks`, taskId);
+                await updateDoc(taskDocRef, { status: newStatus });
+                if (newStatus === 'done') triggerConfetti();
+            } catch (error) {
+                console.error("Error updating task status: ", error);
+            }
+        };
+
+        /**
+         * Updates a task's text in the Firestore database.
+         * @param {string} taskId The ID of the task document.
+         * @param {string} newText The new text for the task.
+         */
+        const updateTaskText = async (taskId, newText) => {
+            if (!tasksCollectionRef) return;
+            try {
+                const taskDocRef = doc(db, `artifacts/${appId}/public/data/tasks`, taskId);
+                await updateDoc(taskDocRef, { text: newText });
+            } catch (error) {
+                console.error("Error updating task text:", error);
+                await showModal("Failed to update task. Please try again.", 'alert');
+            }
+        };
+
+        /**
+         * Creates an editable input field for a task.
+         * @param {HTMLElement} taskElement The task's HTML element.
+         * @param {string} currentText The current text of the task.
+         * @param {string} taskId The ID of the task.
+         */
+        const startEditingTask = (taskElement, currentText, taskId) => {
+            // Remove the current task text and delete button
+            taskElement.innerHTML = '';
+
+            const inputField = document.createElement('input');
+            inputField.type = 'text';
+            inputField.value = currentText;
+            inputField.className = 'w-full p-2 border border-blue-500 rounded-sm focus:outline-none';
+            inputField.style.fontFamily = 'Gaegu, cursive';
+
+            taskElement.appendChild(inputField);
+            inputField.focus();
+
+            // Function to save the changes
+            const saveChanges = async () => {
+                const newText = inputField.value.trim();
+                if (newText && newText !== currentText) {
+                    await updateTaskText(taskId, newText);
+                } else if (newText === '') {
+                    // Optional: delete the task if the new text is empty
+                    await deleteTask(taskId);
+                }
+                // Firestore snapshot listener will automatically re-render the task
+            };
+
+            // Save on blur
+            inputField.addEventListener('blur', saveChanges);
+
+            // Save on Enter key press
+            inputField.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    saveChanges();
+                    inputField.blur(); // Trigger blur to save and exit
+                }
+            });
+        };
+
+
+        // --- DRAG AND DROP LOGIC ---
+        let draggedTaskId = null;
+        document.addEventListener('dragstart', (e) => {
+            if (e.target.classList.contains('task')) {
+                draggedTaskId = e.target.id;
+                setTimeout(() => e.target.classList.add('dragging'), 0);
+            }
+        });
+        document.addEventListener('dragend', (e) => {
+            if (e.target.classList.contains('task')) {
+                e.target.classList.remove('dragging');
+                draggedTaskId = null;
+            }
+        });
+        columnElements.forEach(column => {
+            const taskContainer = column.querySelector('.column-tasks');
+            taskContainer.addEventListener('dragover', e => {
+                e.preventDefault();
+                taskContainer.classList.add('drag-over');
+            });
+            taskContainer.addEventListener('dragleave', e => taskContainer.classList.remove('drag-over'));
+            taskContainer.addEventListener('drop', e => {
+                e.preventDefault();
+                taskContainer
